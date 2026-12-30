@@ -1,0 +1,40 @@
+# Test Pod that mounts the secret. The scripts fill in the name and service account.
+# It meets the restricted standard and stays running so the mounted file can be inspected.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: __NAME__
+  namespace: fintech-gateway
+spec:
+  serviceAccountName: __KSA__
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 1
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: reader
+      image: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
+      command: ["sleep", "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+      volumeMounts:
+        - name: secrets
+          mountPath: /var/secrets
+          readOnly: true
+  volumes:
+    - name: secrets
+      csi:
+        driver: secrets-store-gke.csi.k8s.io
+        readOnly: true
+        volumeAttributes:
+          secretProviderClass: gateway-secrets
