@@ -7,3 +7,11 @@ resources:
   - namespace.yaml
   - serviceaccount.yaml
   - secretproviderclass.yaml
+  - engine.yaml
+  - deployment.yaml
+  - service.yaml
+
+images:
+  - name: transaction-gateway
+    newName: us-central1-docker.pkg.dev/fintech-gateway-2933/gateway/transaction-gateway
+    newTag: v1

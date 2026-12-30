@@ -1,0 +1,99 @@
+# Transaction gateway: checks the API key, then routes to the transaction engine.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transaction-gateway
+  labels:
+    app.kubernetes.io/name: transaction-gateway
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: transaction-gateway
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0 # never drop below the desired count
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: transaction-gateway
+    spec:
+      serviceAccountName: transaction-gateway
+      terminationGracePeriodSeconds: 45 # 20s drain, 10s shutdown, and some room
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      # DoNotSchedule makes Autopilot add a node in another zone. minDomains stays at 2 so
+      # replacements can still be scheduled if a zone is lost.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          minDomains: 2
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: transaction-gateway
+          matchLabelKeys:
+            - pod-template-hash
+      containers:
+        - name: gateway
+          image: transaction-gateway # name and tag come from kustomization.yaml
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MODE
+              value: gateway
+            - name: ENGINE_URL
+              value: http://transaction-engine
+            - name: DRAIN
+              value: 20s
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          # On Autopilot, requests decide both scheduling and the bill.
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 256Mi
+          # Readiness: is the key mounted, and is the Pod not draining? Failing stops traffic.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          # Liveness: does the process respond at all? Failing restarts the container.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: secrets
+              mountPath: /var/secrets
+              readOnly: true
+      volumes:
+        - name: secrets
+          csi:
+            driver: secrets-store-gke.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: gateway-secrets

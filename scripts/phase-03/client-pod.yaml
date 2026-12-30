@@ -1,0 +1,40 @@
+# Test client. Runs as the gateway's identity so it can read the API key, but does not carry
+# the gateway's label, so the network policy treats it as an outsider.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-client
+  namespace: fintech-gateway
+spec:
+  serviceAccountName: transaction-gateway
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 1
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: client
+      image: gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
+      command: ["sleep", "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+      volumeMounts:
+        - name: secrets
+          mountPath: /var/secrets
+          readOnly: true
+  volumes:
+    - name: secrets
+      csi:
+        driver: secrets-store-gke.csi.k8s.io
+        readOnly: true
+        volumeAttributes:
+          secretProviderClass: gateway-secrets
