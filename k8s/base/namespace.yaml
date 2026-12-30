@@ -1,0 +1,12 @@
+# Namespace for the transaction gateway.
+# Autopilot admission on this cluster (1.36.6-gke.1146000) accepts hostNetwork and hostPID,
+# so Pod Security Admission refuses them here. "restricted" also requires non-root containers,
+# dropped capabilities and a seccomp profile, which the Phase 03 deployment has to meet.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fintech-gateway
+  labels:
+    app.kubernetes.io/part-of: fintech-gateway
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
