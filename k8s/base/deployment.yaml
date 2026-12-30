@@ -6,7 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: transaction-gateway
 spec:
-  replicas: 3
+  # No replicas here: hpa.yaml owns the count, and a value would reset it on every apply.
   revisionHistoryLimit: 5
   selector:
     matchLabels:

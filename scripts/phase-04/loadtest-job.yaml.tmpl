@@ -1,0 +1,54 @@
+# Load test Job. verify_autoscaling.sh fills in the project and the peak rate.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: loadtest
+  namespace: fintech-gateway
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: loadtest
+    spec:
+      serviceAccountName: transaction-gateway # to read the API key
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: loadgen
+          image: us-central1-docker.pkg.dev/__PROJECT__/gateway/loadgen:v1
+          env:
+            - name: TARGET
+              value: http://transaction-gateway/v1/transactions
+            - name: API_KEY_FILE
+              value: /var/secrets/api-key
+            - name: STAGES # quiet, spike, then quiet long enough to watch it scale back in
+              value: 60s@50,360s@__RATE__,540s@50
+          resources:
+            requests:
+              cpu: "1"
+              memory: 1Gi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: secrets
+              mountPath: /var/secrets
+              readOnly: true
+      volumes:
+        - name: secrets
+          csi:
+            driver: secrets-store-gke.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: gateway-secrets

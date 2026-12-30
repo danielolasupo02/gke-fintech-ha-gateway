@@ -1,0 +1,33 @@
+# Scales the gateway on CPU, measured against its 250m request.
+# 60% leaves room to absorb a spike while Autopilot adds nodes for new Pods.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: transaction-gateway
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: transaction-gateway
+  minReplicas: 3  # off-peak floor, still spread across zones
+  maxReplicas: 10 # cost ceiling
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleUp: # react at once, at most double every 30 seconds
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 30
+    scaleDown: # wait 3 minutes, then remove at most half per minute
+      stabilizationWindowSeconds: 180
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 60
