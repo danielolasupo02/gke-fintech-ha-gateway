@@ -1,8 +1,8 @@
 # GKE Autopilot High-Availability Gateway for Financial Transactions
 
-Every online payment passes through a front door. It has to stay open, cope with sudden rushes
-and keep attackers out. This project builds that front door for a made-up payments company, then
-tests whether it holds up.
+Every online payment passes through a front door. It has to stay open, cope with sudden traffic spike
+and keep attackers out. This project builds that front door for a fictional payments company, then
+tests how resilient it is.
 
 **What I built**
 
