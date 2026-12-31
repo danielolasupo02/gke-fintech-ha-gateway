@@ -12,6 +12,7 @@ resources:
   - service.yaml
   - hpa.yaml
   - ingress.yaml
+  - pdb.yaml
 
 images:
   - name: transaction-gateway

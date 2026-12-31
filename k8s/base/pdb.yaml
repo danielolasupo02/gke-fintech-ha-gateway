@@ -1,0 +1,26 @@
+# Limits how many Pods maintenance (node upgrades, scale-in of nodes) may take at once.
+# maxUnavailable: 1 keeps its meaning as the autoscaler moves between 3 and 10 Pods. A fixed
+# minAvailable: 2 would let maintenance remove 8 of 10 Pods in the middle of a spike.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: transaction-gateway
+spec:
+  maxUnavailable: 1
+  # Pods that are already broken serve no traffic, so they must not block a node upgrade.
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: transaction-gateway
+---
+# The gateway is no use without the engine behind it.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: transaction-engine
+spec:
+  maxUnavailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: transaction-engine
