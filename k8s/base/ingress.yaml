@@ -1,0 +1,60 @@
+# Public entry point: external Application Load Balancer, HTTPS only.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: transaction-gateway
+  annotations:
+    kubernetes.io/ingress.class: gce
+    kubernetes.io/ingress.global-static-ip-name: fintech-gateway-ip
+    networking.gke.io/managed-certificates: transaction-gateway
+    networking.gke.io/v1beta1.FrontendConfig: transaction-gateway
+spec:
+  # One backend for everything, so no request can avoid the Cloud Armor policy. With path
+  # rules, unmatched requests would go to GKE's own default backend, which has no policy.
+  defaultBackend:
+    service:
+      name: transaction-gateway
+      port:
+        number: 80
+---
+# Google-managed certificate. set_domain.sh writes the domain.
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: transaction-gateway
+spec:
+  domains:
+    - gateway.example.com
+---
+# How the load balancer talks to clients.
+apiVersion: networking.gke.io/v1beta1
+kind: FrontendConfig
+metadata:
+  name: transaction-gateway
+spec:
+  sslPolicy: fintech-gateway-tls # TLS 1.2 or newer
+  redirectToHttps:
+    enabled: true
+---
+# How the load balancer talks to the gateway Pods.
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: transaction-gateway
+spec:
+  securityPolicy:
+    name: fintech-gateway-armor
+  timeoutSec: 15
+  connectionDraining:
+    drainingTimeoutSec: 20 # matches the gateway's own drain time
+  healthCheck:
+    type: HTTP
+    requestPath: /readyz
+    port: 8080
+    checkIntervalSec: 5
+    timeoutSec: 3
+    healthyThreshold: 1
+    unhealthyThreshold: 2
+  logging:
+    enable: true
+    sampleRate: 1.0

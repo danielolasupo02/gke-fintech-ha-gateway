@@ -4,6 +4,10 @@ metadata:
   name: transaction-gateway
   labels:
     app.kubernetes.io/name: transaction-gateway
+  annotations:
+    # The load balancer sends traffic straight to Pod IPs, with the settings in ingress.yaml.
+    cloud.google.com/neg: '{"ingress": true}'
+    cloud.google.com/backend-config: '{"default": "transaction-gateway"}'
 spec:
   type: ClusterIP
   selector:
